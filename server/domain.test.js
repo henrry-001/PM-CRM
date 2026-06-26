@@ -365,3 +365,47 @@ test('UI spec includes visual wireframes and supports module editing', () => {
   assert.equal(editedPage.wireframe.modules.some((module) => module.id === originalModuleIds[0]), false);
   assert.equal(editedPage.wireframe.modules[0].id, originalModuleIds[1]);
 });
+
+test('generates UI spec from a selected complete PRD with simulated image skill run', () => {
+  const state = createInitialState();
+  const project = createProject(state, {
+    name: '会员增长工作台',
+    description: '为运营和产品经理生成会员增长策略工作台。'
+  });
+  const source = addRequirementSource(state, project.id, {
+    type: '一句话',
+    content: '产品经理需要会员增长工作台，支持用户分层、活动配置、转化漏斗和复盘报告。'
+  });
+  const proposal = getProjectView(state, project.id).workspace.changeProposals.find((item) => item.sourceIds.includes(source.id));
+  applyChangeProposal(state, project.id, proposal.id);
+  const prdDocument = generateFullPrdDocument(state, project.id);
+
+  const uiSpec = generateUiSpec(state, project.id, { prdDocumentId: 'complete-prd' });
+
+  assert.equal(uiSpec.sourcePrd.id, 'complete-prd');
+  assert.equal(uiSpec.sourcePrd.title, prdDocument.title);
+  assert.equal(uiSpec.sourcePrd.type, 'complete');
+  assert.equal(uiSpec.skillRun.status, 'Passed');
+  assert.deepEqual(uiSpec.skillRun.skills.map((item) => item.skill), ['pm-workbench', 'ui-design-agent', 'imagegen-frontend-web']);
+  assert.match(uiSpec.analysis.prompt, /会员增长工作台/);
+  assert.match(uiSpec.analysis.prompt, /用户分层|活动配置|转化漏斗|复盘报告/);
+  assert.equal(uiSpec.imagePreview.kind, 'simulated-ui-image');
+  assert.equal(uiSpec.imagePreview.frames.length >= 3, true);
+  assert.equal(uiSpec.pages.length > 0, true);
+});
+
+test('generates UI spec from draft PRD when no complete PRD exists', () => {
+  const state = createInitialState();
+  const project = createProject(state, {
+    name: '登录体验改造',
+    description: '改造登录注册流程。'
+  });
+
+  const uiSpec = generateUiSpec(state, project.id, { prdDocumentId: 'draft-prd' });
+
+  assert.equal(uiSpec.sourcePrd.id, 'draft-prd');
+  assert.equal(uiSpec.sourcePrd.type, 'draft');
+  assert.match(uiSpec.analysis.prompt, /登录体验改造/);
+  assert.equal(uiSpec.skillRun.skills.some((item) => item.skill === 'imagegen-frontend-web'), true);
+  assert.equal(uiSpec.imagePreview.title.includes('登录体验改造'), true);
+});

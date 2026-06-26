@@ -958,6 +958,180 @@ select {
   grid-column: span 4;
 }
 
+.design-prd-toolbar {
+  margin: 8px 0 20px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.design-prd-selector {
+  position: relative;
+  width: min(100%, 430px);
+  min-height: 58px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08), 0 14px 34px rgba(0, 0, 0, 0.08);
+}
+
+.design-prd-selector select {
+  width: 100%;
+  min-height: 58px;
+  border: 0;
+  border-radius: 999px;
+  appearance: none;
+  padding: 0 52px 0 24px;
+  background: transparent;
+  color: #1d1d1f;
+  cursor: pointer;
+  text-align: center;
+  text-align-last: center;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.design-prd-selector select:disabled {
+  cursor: not-allowed;
+  color: #86868b;
+}
+
+.design-prd-chevron {
+  position: absolute;
+  right: 23px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #6e6e73;
+  pointer-events: none;
+  font-size: 18px;
+}
+
+.ui-generation-context {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 0.85fr);
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.ui-generation-context article,
+.ui-prompt-preview {
+  border-radius: 24px;
+  padding: 16px;
+  background: rgba(245, 245, 247, 0.86);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.065);
+}
+
+.ui-generation-context span,
+.ui-skill-chain span,
+.ui-prompt-preview::before,
+.simulated-preview-frame header span {
+  display: block;
+  margin-bottom: 6px;
+  color: #6e6e73;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.ui-generation-context strong {
+  display: block;
+  color: #1d1d1f;
+  line-height: 1.35;
+}
+
+.ui-generation-context small {
+  display: block;
+  margin-top: 6px;
+  color: #86868b;
+}
+
+.ui-skill-chain div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.ui-skill-chain strong {
+  width: fit-content;
+  border-radius: 999px;
+  padding: 6px 10px;
+  background: rgba(0, 113, 227, 0.1);
+  color: #0066cc;
+  font-size: 12px;
+}
+
+.ui-prompt-preview {
+  margin-bottom: 16px;
+  color: #424245;
+  line-height: 1.62;
+  white-space: pre-line;
+}
+
+.ui-prompt-preview::before {
+  content: "UI 设计提示词";
+}
+
+.simulated-image-preview {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.simulated-preview-frame {
+  min-height: 240px;
+  border-radius: 22px;
+  padding: 14px;
+  background:
+    linear-gradient(145deg, color-mix(in srgb, var(--frame-accent, #0071e3) 11%, #ffffff), #ffffff 58%),
+    #fff;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.07), 0 18px 40px rgba(0, 0, 0, 0.08);
+}
+
+.simulated-preview-frame header strong {
+  display: block;
+  color: #1d1d1f;
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+.simulated-preview-screen {
+  margin-top: 14px;
+  min-height: 150px;
+  border-radius: 18px;
+  display: grid;
+  grid-template-columns: 54px 1fr;
+  gap: 10px;
+  padding: 10px;
+  background: #f5f5f7;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+}
+
+.simulated-preview-nav {
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--frame-accent, #0071e3) 72%, #1d1d1f);
+}
+
+.simulated-preview-main {
+  display: grid;
+  gap: 8px;
+}
+
+.simulated-preview-main span {
+  min-height: 30px;
+  border-radius: 12px;
+  padding: 7px 10px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.88);
+  color: #424245;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.055);
+}
+
 .mock-browser {
   border: 0;
   border-radius: 30px;
@@ -1313,6 +1487,11 @@ select {
     justify-content: flex-start;
   }
 
+  .ui-generation-context,
+  .simulated-image-preview {
+    grid-template-columns: 1fr;
+  }
+
 }
 
 @media (max-width: 760px) {
@@ -1426,5 +1605,13 @@ select {
 
   .project-create {
     grid-template-columns: 1fr;
+  }
+
+  .design-prd-selector {
+    width: 100%;
+  }
+
+  .design-prd-toolbar .primary-button {
+    width: 100%;
   }
 }

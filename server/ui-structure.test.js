@@ -28,6 +28,17 @@ function getPrdDocumentPanelBlock() {
   return prdBlock.slice(panelStart, bottomRowStart === -1 ? prdBlock.length : bottomRowStart);
 }
 
+function getDesignBlock() {
+  const designStart = appVue.indexOf('<section v-if="activeView === \'design\'" class="design-grid">');
+  const assetsStart = appVue.indexOf('<section v-if="activeView === \'assets\'"', designStart);
+
+  if (designStart === -1 || assetsStart === -1) {
+    return '';
+  }
+
+  return appVue.slice(designStart, assetsStart);
+}
+
 test('overview removes non-actionable product workflow timeline', () => {
   assert.equal(appVue.includes('产品工作流'), false);
   assert.equal(appVue.includes('stage-timeline'), false);
@@ -275,4 +286,44 @@ test('PRD document hides the gated workflow panel while keeping the generate act
   assert.equal(stylesCss.includes('.prd-workflow-panel'), false);
   assert.equal(stylesCss.includes('.workflow-step-list'), false);
   assert.equal(stylesCss.includes('.workflow-skill-list'), false);
+});
+
+test('UI design page selects a PRD document before generating UI', () => {
+  const designBlock = getDesignBlock();
+
+  assert.notEqual(designBlock, '');
+  assert.match(designBlock, /class="design-prd-toolbar"/);
+  assert.match(designBlock, /class="design-prd-selector"/);
+  assert.match(designBlock, /aria-label="选择用于生成 UI 的 PRD 文档"/);
+  assert.match(designBlock, /v-model="selectedPrdDocumentId"/);
+  assert.match(designBlock, /v-for="option in prdDocumentOptions"/);
+  assert.match(designBlock, /:disabled="option\.disabled"/);
+  assert.match(designBlock, /class="design-prd-chevron"/);
+  assert.match(appVue, /const selectedPrdDocumentId = ref\(''\)/);
+  assert.match(appVue, /const prdDocumentOptions = computed/);
+  assert.match(appVue, /function syncSelectedPrdDocument/);
+  assert.match(appVue, /JSON\.stringify\(\{\s*prdDocumentId:\s*selectedPrdDocumentId\.value\s*\}\)/);
+  assert.match(stylesCss, /\.design-prd-toolbar\s*\{[\s\S]*?justify-content:\s*center;[\s\S]*?\}/);
+  assert.match(stylesCss, /\.design-prd-selector\s*\{[\s\S]*?border-radius:\s*999px;[\s\S]*?\}/);
+});
+
+test('UI design page renders simulated image preview and UI skill chain', () => {
+  const designBlock = getDesignBlock();
+
+  assert.notEqual(designBlock, '');
+  assert.match(designBlock, /workspace\.uiSpec\.sourcePrd/);
+  assert.match(designBlock, /workspace\.uiSpec\.skillRun\.skills/);
+  assert.match(designBlock, /workspace\.uiSpec\.analysis\.prompt/);
+  assert.match(designBlock, /workspace\.uiSpec\.imagePreview\.frames/);
+  assert.match(designBlock, /class="ui-generation-context"/);
+  assert.match(designBlock, /class="ui-skill-chain"/);
+  assert.match(designBlock, /class="ui-prompt-preview"/);
+  assert.match(designBlock, /class="simulated-image-preview"/);
+  assert.match(designBlock, /class="simulated-preview-frame"/);
+  assert.match(appVue, /sourcePrd:\s*null/);
+  assert.match(appVue, /imagePreview:\s*\{/);
+  assert.match(appVue, /frames:\s*\[\]/);
+  assert.match(appVue, /const uiSpec = \{/);
+  assert.match(stylesCss, /\.simulated-image-preview\s*\{[\s\S]*?display:\s*grid;[\s\S]*?\}/);
+  assert.match(stylesCss, /\.simulated-preview-frame\s*\{[\s\S]*?border-radius:\s*22px;[\s\S]*?\}/);
 });

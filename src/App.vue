@@ -240,7 +240,61 @@
               <p class="eyebrow">UI 规格生成</p>
               <h3>页面地图与低保真方案</h3>
             </div>
-            <button class="primary-button" type="button" @click="generateDesign">从 PRD 生成 UI 规格</button>
+          </div>
+          <div class="design-prd-toolbar">
+            <label class="design-prd-selector">
+              <select
+                v-model="selectedPrdDocumentId"
+                aria-label="选择用于生成 UI 的 PRD 文档"
+                :disabled="!activeProjectId"
+              >
+                <option
+                  v-for="option in prdDocumentOptions"
+                  :key="option.id"
+                  :value="option.id"
+                  :disabled="option.disabled"
+                >
+                  {{ option.label }}
+                </option>
+              </select>
+              <span class="design-prd-chevron">⌄</span>
+            </label>
+            <button class="primary-button" type="button" :disabled="!activeProjectId" @click="generateDesign">生成 UI</button>
+          </div>
+          <div v-if="workspace.uiSpec.sourcePrd" class="ui-generation-context">
+            <article>
+              <span>PRD 来源</span>
+              <strong>{{ workspace.uiSpec.sourcePrd.title }}</strong>
+              <small>{{ workspace.uiSpec.sourcePrd.type === 'complete' ? '完整 PRD' : '草稿 PRD' }} · {{ workspace.uiSpec.sourcePrd.version }}</small>
+            </article>
+            <article v-if="workspace.uiSpec.skillRun.skills.length" class="ui-skill-chain">
+              <span>Skill 调用链</span>
+              <div>
+                <strong v-for="skill in workspace.uiSpec.skillRun.skills" :key="skill.skill">{{ skill.skill }}</strong>
+              </div>
+            </article>
+          </div>
+          <div v-if="workspace.uiSpec.analysis.prompt" class="ui-prompt-preview">
+            {{ workspace.uiSpec.analysis.prompt }}
+          </div>
+          <div v-if="workspace.uiSpec.imagePreview.frames.length" class="simulated-image-preview">
+            <article
+              v-for="frame in workspace.uiSpec.imagePreview.frames"
+              :key="frame.id"
+              class="simulated-preview-frame"
+              :style="{ '--frame-accent': frame.accent }"
+            >
+              <header>
+                <span>{{ frame.layout }}</span>
+                <strong>{{ frame.title }}</strong>
+              </header>
+              <div class="simulated-preview-screen">
+                <div class="simulated-preview-nav"></div>
+                <div class="simulated-preview-main">
+                  <span v-for="module in frame.modules" :key="module">{{ module }}</span>
+                </div>
+              </div>
+            </article>
           </div>
           <div v-if="workspace.uiSpec.pages.length" class="wireframe-stack">
             <article v-for="page in workspace.uiSpec.pages" :key="page.id || page.name" class="wireframe-page">
@@ -436,6 +490,7 @@ const lastPrdGeneration = ref('');
 const prdDraft = reactive({ chapters: [] });
 const newSource = reactive({ type: '一句话', content: '', fileName: '', fileSize: 0 });
 const newProject = reactive({ name: '', description: '' });
+const selectedPrdDocumentId = ref('');
 
 const selectedFileLabel = computed(() => newSource.fileName ? `${newSource.fileName} · ${formatFileSize(newSource.fileSize)}` : '选择文件后自动识别来源类型');
 
@@ -448,6 +503,18 @@ const metrics = computed(() => [
 
 const designComponents = computed(() => workspace.uiSpec.components.length ? workspace.uiSpec.components : workspace.components);
 const designChecklist = computed(() => workspace.uiSpec.reviewChecklist.length ? workspace.uiSpec.reviewChecklist : workspace.gate.checks);
+const prdDocumentOptions = computed(() => [
+  {
+    id: 'complete-prd',
+    label: workspace.prdDocument.sections.length ? `${workspace.prdDocument.title} ${workspace.prdDocument.version}` : '完整 PRD 暂未生成',
+    disabled: !workspace.prdDocument.sections.length
+  },
+  {
+    id: 'draft-prd',
+    label: `${activeProjectSummary.value.name} PRD 草稿`,
+    disabled: !activeProjectId.value
+  }
+]);
 const activeProjectSummary = computed(() => {
   const activeProject = projects.value.find((project) => project.id === activeProjectId.value) || workspace.project;
   return {
@@ -558,7 +625,13 @@ async function generateFullPrd() {
 }
 
 async function generateDesign() {
-  const response = await fetch(`/api/projects/${encodeURIComponent(activeProjectId.value)}/ui-spec`, { method: 'POST' });
+  if (!activeProjectId.value) return;
+  syncSelectedPrdDocument();
+  const response = await fetch(`/api/projects/${encodeURIComponent(activeProjectId.value)}/ui-spec`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ prdDocumentId: selectedPrdDocumentId.value })
+  });
   const data = await response.json();
   applyWorkspaceData(data);
   activeView.value = 'design';
@@ -600,6 +673,7 @@ function applyWorkspaceData(data) {
     lastPrdGeneration.value = `已生成 · ${data.workspace.prdDocument.updatedAt}`;
   }
   prdDraft.chapters.splice(0, prdDraft.chapters.length, ...(data.prd?.chapters || []));
+  syncSelectedPrdDocument();
 }
 
 function normalizeWorkspace(input = {}) {
@@ -637,12 +711,44 @@ function normalizeWorkspace(input = {}) {
       }
     }
   };
+  const uiSpec = {
+    ...defaults.uiSpec,
+    ...(input.uiSpec || {}),
+    sourcePrd: input.uiSpec?.sourcePrd || defaults.uiSpec.sourcePrd,
+    analysis: {
+      ...defaults.uiSpec.analysis,
+      ...(input.uiSpec?.analysis || {})
+    },
+    skillRun: {
+      ...defaults.uiSpec.skillRun,
+      ...(input.uiSpec?.skillRun || {}),
+      inputSummary: {
+        ...defaults.uiSpec.skillRun.inputSummary,
+        ...(input.uiSpec?.skillRun?.inputSummary || {})
+      },
+      skills: input.uiSpec?.skillRun?.skills || defaults.uiSpec.skillRun.skills
+    },
+    imagePreview: {
+      ...defaults.uiSpec.imagePreview,
+      ...(input.uiSpec?.imagePreview || {}),
+      frames: input.uiSpec?.imagePreview?.frames || defaults.uiSpec.imagePreview.frames
+    }
+  };
+
   return {
     ...defaults,
     ...input,
     prdDocument,
-    prdWorkflow
+    prdWorkflow,
+    uiSpec
   };
+}
+
+function syncSelectedPrdDocument() {
+  const hasCompletePrd = Boolean(workspace.prdDocument.sections.length);
+  const validIds = prdDocumentOptions.value.filter((option) => !option.disabled).map((option) => option.id);
+  if (selectedPrdDocumentId.value && validIds.includes(selectedPrdDocumentId.value)) return;
+  selectedPrdDocumentId.value = hasCompletePrd ? 'complete-prd' : validIds[0] || '';
 }
 
 async function handleFileSelect(event) {
@@ -780,6 +886,31 @@ function createEmptyWorkspace() {
     },
     prdWorkflow: createEmptyPrdWorkflow(),
     uiSpec: {
+      sourcePrd: null,
+      analysis: {
+        roles: [],
+        pages: [],
+        modules: [],
+        acceptanceHighlights: [],
+        prompt: '',
+        direction: '',
+        components: []
+      },
+      skillRun: {
+        id: '',
+        status: '',
+        completedAt: '',
+        inputSummary: {},
+        skills: []
+      },
+      imagePreview: {
+        kind: '',
+        title: '',
+        viewport: '',
+        style: '',
+        prompt: '',
+        frames: []
+      },
       pages: [],
       components: [],
       states: [],

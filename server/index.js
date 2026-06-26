@@ -166,8 +166,9 @@ async function handleApi(req, res, url) {
 
   const uiSpecMatch = url.pathname.match(/^\/api\/projects\/([^/]+)\/ui-spec$/);
   if (req.method === 'POST' && uiSpecMatch) {
+    const body = await readBody(req);
     const state = await store.read();
-    generateUiSpec(state, uiSpecMatch[1]);
+    generateUiSpec(state, uiSpecMatch[1], { prdDocumentId: body.prdDocumentId });
     await store.write(state);
     sendJson(res, 200, getProjectView(state, uiSpecMatch[1]));
     return;
@@ -220,8 +221,9 @@ async function handleApi(req, res, url) {
   }
 
   if (req.method === 'POST' && url.pathname === '/api/design') {
+    const body = await readBody(req);
     const state = await ensureUsableState();
-    generateUiSpec(state, state.activeProjectId);
+    generateUiSpec(state, state.activeProjectId, { prdDocumentId: body.prdDocumentId });
     await store.write(state);
     sendJson(res, 200, getProjectView(state, state.activeProjectId));
     return;

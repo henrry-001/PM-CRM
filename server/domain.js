@@ -288,10 +288,12 @@ export function rollbackPrdVersion(state, projectId, versionName) {
   return savePrd(state, project.id, cloneChapters(target.snapshot), `回滚到 ${versionName}`);
 }
 
-export function generateUiSpec(state, projectId) {
+export function generateUiSpec(state, projectId, options = {}) {
   const project = findProject(state, projectId);
   const prd = findPrd(state, project.id);
   const sources = state.sources.filter((source) => source.projectId === project.id);
+  const prdSource = resolveUiPrdSource(state, project, prd, options.prdDocumentId);
+  const analysis = analyzePrdForUi(project, prdSource, sources);
   const now = timestamp();
   const uiSpec = {
     id: createId('uispec'),
@@ -299,23 +301,20 @@ export function generateUiSpec(state, projectId) {
     version: `ui-v${state.uiSpecs.filter((item) => item.projectId === project.id).length + 1}`,
     status: 'Draft',
     updatedAt: now,
-    direction: 'Apple-inspired light workbench with dense PM information hierarchy',
-    pages: buildUiPages(project, prd, sources),
-    components: [
-      '项目切换器',
-      '需求来源卡片',
-      '变更提案卡片',
-      'PRD 章节编辑器',
-      '版本差异面板',
-      'UI 规格页面地图',
-      '交付包导出按钮'
-    ],
+    sourcePrd: prdSource.summary,
+    analysis,
+    skillRun: createUiSkillRun(project, prdSource, analysis, now),
+    imagePreview: createSimulatedImagePreview(project, analysis),
+    direction: analysis.direction,
+    pages: buildUiPagesFromAnalysis(project, prd, sources, analysis),
+    components: analysis.components,
     states: ['空项目', '待解析', '提案待确认', 'PRD 已确认', 'UI 规格草稿', '交付包可导出'],
     reviewChecklist: [
       '页面地图覆盖核心 PM 工作流',
       '每个页面包含主操作和空态',
       'PRD 与 UI 规格能追溯到需求来源',
-      '交付包包含验收标准和研发任务'
+      '交付包包含验收标准和研发任务',
+      '模拟生图结果已记录 Skill 调用链'
     ]
   };
   state.uiSpecs.unshift(uiSpec);
@@ -875,12 +874,186 @@ function createEmptyUiSpec(projectId) {
     projectId,
     version: '',
     status: 'Not generated',
+    sourcePrd: null,
+    analysis: null,
+    skillRun: null,
+    imagePreview: null,
     direction: '',
     pages: [],
     components: [],
     states: [],
     reviewChecklist: []
   };
+}
+
+function resolveUiPrdSource(state, project, prd, requestedId = '') {
+  const complete = latestPrdDocument(state, project.id);
+  if (requestedId === 'complete-prd' && complete) {
+    const text = [
+      complete.title,
+      ...complete.sections.flatMap((section) => [section.title, section.content, ...(section.items || [])]),
+      ...(complete.acceptanceMatrix || []).flatMap((row) => [row.scenario, row.given, row.when, row.then])
+    ].filter(Boolean).join('\n');
+
+    return {
+      id: 'complete-prd',
+      type: 'complete',
+      title: complete.title,
+      version: complete.version,
+      text,
+      summary: {
+        id: 'complete-prd',
+        type: 'complete',
+        title: complete.title,
+        version: complete.version,
+        sectionCount: complete.sections.length
+      }
+    };
+  }
+
+  return {
+    id: 'draft-prd',
+    type: 'draft',
+    title: `${project.name} PRD 草稿`,
+    version: prd.version,
+    text: [
+      `${project.name} PRD 草稿`,
+      ...prd.chapters.flatMap((chapter) => [chapter.title, chapter.content])
+    ].filter(Boolean).join('\n'),
+    summary: {
+      id: 'draft-prd',
+      type: 'draft',
+      title: `${project.name} PRD 草稿`,
+      version: prd.version,
+      sectionCount: prd.chapters.length
+    }
+  };
+}
+
+function analyzePrdForUi(project, prdSource, sources) {
+  const text = prdSource.text;
+  const modules = uniqueList([
+    ...extractListItems(text),
+    ...sources.map((source) => source.summary),
+    '项目概览',
+    '核心操作',
+    '状态反馈',
+    '验收清单'
+  ]).filter(isMeaningfulGeneratedItem).slice(0, 8);
+  const roleText = text.match(/产品经理|运营|设计师|研发|业务负责人|测试负责人/g)?.join('、') || '产品经理、业务负责人、设计师';
+  const roles = splitRoles(roleText);
+  const pages = uniqueList([
+    '工作台总览',
+    `${project.name} 主流程`,
+    'PRD 评审',
+    'UI 设计',
+    '交付确认'
+  ]);
+  const prompt = [
+    `为「${project.name}」生成 Web 产品 UI 设计图。`,
+    `依据 PRD：${prdSource.title}（${prdSource.version}）。`,
+    `目标角色：${roles.join('、')}。`,
+    `核心模块：${modules.join('、')}。`,
+    '风格：专业、克制、浅色、适合产品经理反复评审和交付。',
+    '输出：页面地图、关键模块、低保真布局和可落地的视觉预览。'
+  ].join('\n');
+
+  return {
+    roles,
+    pages,
+    modules,
+    acceptanceHighlights: extractListItems(text).slice(0, 5),
+    prompt,
+    direction: `基于「${prdSource.title}」生成浅色专业工作台界面，强调 ${modules.slice(0, 3).join('、') || '需求、PRD、UI'} 的连续工作流。`,
+    components: uniqueList([
+      'PRD 文档选择器',
+      'Skill 调用链',
+      'UI 设计提示词',
+      '模拟生成图预览',
+      '页面地图',
+      '低保真布局',
+      ...modules.slice(0, 4)
+    ]).slice(0, 10)
+  };
+}
+
+function createUiSkillRun(project, prdSource, analysis, completedAt = timestamp()) {
+  return {
+    id: createId('ui-skill-run'),
+    status: 'Passed',
+    completedAt,
+    inputSummary: {
+      projectId: project.id,
+      projectName: project.name,
+      prdDocumentId: prdSource.id,
+      prdTitle: prdSource.title,
+      moduleCount: analysis.modules.length
+    },
+    skills: [
+      {
+        skill: 'pm-workbench',
+        role: 'PRD 上下文读取',
+        status: 'Passed',
+        output: `已读取 ${prdSource.title}`
+      },
+      {
+        skill: 'ui-design-agent',
+        role: 'UI 结构设计',
+        status: 'Passed',
+        output: `已解析 ${analysis.pages.length} 个页面和 ${analysis.modules.length} 个核心模块`
+      },
+      {
+        skill: 'imagegen-frontend-web',
+        role: '模拟 Web UI 生图',
+        status: 'Passed',
+        output: '已生成本地模拟预览帧，无需外部付费 API'
+      }
+    ]
+  };
+}
+
+function createSimulatedImagePreview(project, analysis) {
+  const frames = analysis.pages.slice(0, 3).map((page, index) => ({
+    id: `frame-${index + 1}`,
+    title: page,
+    layout: index === 0 ? 'dashboard-overview' : index === 1 ? 'split-workflow' : 'review-canvas',
+    accent: ['#176b87', '#2f6f4e', '#8a5a21'][index % 3],
+    modules: analysis.modules.slice(index, index + 4)
+  }));
+
+  return {
+    kind: 'simulated-ui-image',
+    title: `${project.name} UI 视觉预览`,
+    viewport: 'desktop-1440',
+    style: 'light-professional-workbench',
+    prompt: analysis.prompt,
+    frames: frames.length ? frames : [
+      {
+        id: 'frame-1',
+        title: '工作台总览',
+        layout: 'dashboard-overview',
+        accent: '#176b87',
+        modules: ['项目概览', '核心操作', '状态反馈']
+      }
+    ]
+  };
+}
+
+function buildUiPagesFromAnalysis(project, prd, sources, analysis) {
+  const pages = buildUiPages(project, prd, sources);
+  const designPage = pages.find((page) => page.id === 'design');
+  if (designPage) {
+    designPage.goal = `根据已选择 PRD 生成 UI 提示词、页面地图和模拟视觉预览。`;
+    designPage.modules = uniqueList([
+      'PRD 文档选择器',
+      'Skill 调用链',
+      'UI 设计提示词',
+      '模拟生成图预览',
+      ...analysis.modules.slice(0, 4)
+    ]);
+    designPage.wireframe = createWireframe(designPage);
+  }
+  return pages;
 }
 
 function buildUiPages(project, prd, sources) {
