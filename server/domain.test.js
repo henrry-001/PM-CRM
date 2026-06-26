@@ -11,6 +11,7 @@ import {
   exportProjectMarkdown,
   generateChangeProposal,
   generateUiSpec,
+  getWorkspaceView,
   getProjectView,
   moveWireframeModule,
   removeWireframeModule,
@@ -19,6 +20,20 @@ import {
   normalizeProjectInput,
   savePrd
 } from './domain.js';
+
+test('empty workspace view does not create a default project', () => {
+  const state = createInitialState();
+  const view = getWorkspaceView(state);
+
+  assert.deepEqual(view.projects, []);
+  assert.equal(view.activeProjectId, '');
+  assert.equal(view.workspace.project.id, '');
+  assert.equal(view.workspace.project.name, '');
+  assert.equal(view.workspace.sources.length, 0);
+  assert.equal(view.workspace.artifacts.length, 0);
+  assert.equal(view.prd.chapters.length, 0);
+  assert.equal(state.projects.length, 0);
+});
 
 test('normalizes project create payload from form-like values', () => {
   const payload = normalizeProjectInput({

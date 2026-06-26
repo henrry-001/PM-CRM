@@ -486,6 +486,65 @@ export function getProjectView(state, projectId = state.activeProjectId) {
   };
 }
 
+export function getWorkspaceView(state, projectId = state.activeProjectId) {
+  if (state.projects.length) return getProjectView(state, projectId || state.projects[0]?.id);
+
+  const prdDocument = createEmptyPrdDocument({ id: '', name: '', version: '' }, { version: '' });
+  const gateChecks = [
+    { label: '已创建项目', done: false },
+    { label: '已录入需求来源', done: false },
+    { label: 'PRD 草稿已生成', done: false },
+    { label: '验收标准已补充', done: false },
+    { label: '变更提案已处理', done: true },
+    { label: 'UI 规格已生成', done: false },
+    { label: '开放问题已集中显示', done: true }
+  ];
+
+  return {
+    projects: [],
+    activeProjectId: '',
+    workspace: {
+      project: { id: '', name: '', status: '', version: '' },
+      nextAction: '请先创建项目',
+      stages: [],
+      sources: [],
+      insights: [],
+      questions: [],
+      changeProposals: [],
+      prdDocument,
+      prdWorkflow: prdDocument.workflow,
+      uiSpec: createEmptyUiSpec(''),
+      delivery: {
+        ready: false,
+        formats: ['Markdown', 'JSON-ready summary'],
+        summary: '请先创建项目。'
+      },
+      versions: [],
+      artifacts: [],
+      tasks: [],
+      components: DEFAULT_COMPONENTS,
+      templates: [
+        { name: 'ToB 后台系统', desc: '角色、权限、流程和验收标准更完整' },
+        { name: '移动 App', desc: '突出用户旅程、状态和设备约束' },
+        { name: 'AI 产品', desc: '包含提示词、模型限制和人工确认节点' }
+      ],
+      rules: DEFAULT_RULES,
+      changeImpact: { title: '暂无项目', detail: '先创建项目，再录入需求来源并生成 PRD。' },
+      gate: {
+        status: '等待创建项目',
+        summary: '请先创建项目。',
+        checks: gateChecks
+      }
+    },
+    prd: {
+      id: '',
+      projectId: '',
+      version: '',
+      chapters: []
+    }
+  };
+}
+
 export function exportProjectMarkdown(state, projectId = state.activeProjectId) {
   const project = findProject(state, projectId || state.projects[0]?.id);
   const prd = findPrd(state, project.id);

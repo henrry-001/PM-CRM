@@ -14,6 +14,7 @@ import {
   generateFullPrdDocument,
   generateUiSpec,
   getProjectView,
+  getWorkspaceView,
   moveWireframeModule,
   rejectChangeProposal,
   removeWireframeModule,
@@ -62,9 +63,9 @@ server.listen(port, host, () => {
 
 async function handleApi(req, res, url) {
   if (req.method === 'GET' && url.pathname === '/api/workspace') {
-    const state = await ensureUsableState();
+    const state = await store.read();
     const projectId = url.searchParams.get('projectId') || state.activeProjectId;
-    sendJson(res, 200, getProjectView(state, projectId));
+    sendJson(res, 200, getWorkspaceView(state, projectId));
     return;
   }
 
