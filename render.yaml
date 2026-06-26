@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: pm-workbench-web-system
+    runtime: node
+    region: singapore
+    plan: starter
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /
+    domains:
+      - spiritmatee.com
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: NODE_ENV
+        value: production
+    disk:
+      name: pm-workbench-data
+      mountPath: /opt/render/project/src/data
+      sizeGB: 1

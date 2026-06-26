@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.DS_Store
+
+# Local runtime data. Render persists this path with a mounted disk.
+data/workspace.json
+
+# Logs and local environment files.
+*.log
+.env
+.env.*
